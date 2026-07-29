@@ -1,371 +1,146 @@
 import { useMemo, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import api from "../api/axios";
+import { AnimatePresence, motion as Motion } from "framer-motion";
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
+import useSettings from "../hooks/useSettings";
 
 function fmtRs(n) {
-  const v = Number(n || 0);
-  return `Rs. ${Math.round(v)}`;
+  return `Rs. ${Math.round(Number(n || 0))}`;
 }
 
 export default function Cart() {
   const nav = useNavigate();
-  const { items, incQty, decQty, removeFromCart, clearCart, subtotal, toCheckoutPayload } =
-    useCart();
+  const { items, updateQty, removeFromCart, clearCart, total } = useCart();
+  const { user } = useAuth() || {};
+  const { settings } = useSettings();
 
-  const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
   const deliveryFee = useMemo(() => {
     if (!items.length) return 0;
-    return 30;
-  }, [items.length]);
+    if (settings.freeDeliveryThreshold && total >= settings.freeDeliveryThreshold) return 0;
+    return settings.deliveryFee;
+  }, [items.length, total, settings]);
+  const grandTotal = total + deliveryFee;
 
-  const total = useMemo(() => subtotal + deliveryFee, [subtotal, deliveryFee]);
-
-  const handleCheckout = async () => {
+  const goToCheckout = () => {
     setErr("");
-
-    const token =
-      localStorage.getItem("token") ||
-      localStorage.getItem("accessToken") ||
-      localStorage.getItem("pratmandu_token");
-
-    if (!token) {
-      nav("/login");
-      return;
-    }
-
     if (!items.length) {
       setErr("Cart is empty.");
       return;
     }
-
-    try {
-      setLoading(true);
-
-      const payload = toCheckoutPayload();
-
-      const { data } = await api.post("/orders/checkout", payload, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      clearCart();
-      nav("/profile", { state: { justOrdered: true, order: data?.order } });
-    } catch (e) {
-      const msg =
-        e?.response?.data?.message ||
-        e?.message ||
-        "Checkout failed. Please try again.";
-      setErr(msg);
-    } finally {
-      setLoading(false);
+    if (!user) {
+      nav("/login", { state: { from: "/checkout" } });
+      return;
     }
-  };
-
-  const styles = {
-    page: {
-      minHeight: "100vh",
-      background: "#f7f7f7",
-    },
-    wrap: {
-      maxWidth: 1200,
-      margin: "0 auto",
-      padding: "28px 18px 70px",
-    },
-    title: {
-      fontSize: 42,
-      fontWeight: 800,
-      color: "#111",
-      margin: "14px 0 18px",
-    },
-    grid: {
-      display: "grid",
-      gridTemplateColumns: "1fr 380px",
-      gap: 22,
-      alignItems: "start",
-    },
-    card: {
-      background: "#fff",
-      borderRadius: 14,
-      boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
-      border: "1px solid rgba(0,0,0,0.06)",
-    },
-    cartBox: {
-      padding: 18,
-    },
-    itemRow: {
-      display: "grid",
-      gridTemplateColumns: "120px 1fr 130px",
-      gap: 16,
-      padding: "16px 10px",
-      borderBottom: "1px solid rgba(0,0,0,0.07)",
-      alignItems: "center",
-    },
-    img: {
-      width: 110,
-      height: 78,
-      objectFit: "cover",
-      borderRadius: 10,
-      border: "1px solid rgba(0,0,0,0.08)",
-      background: "#fafafa",
-    },
-    name: {
-      fontSize: 22,
-      fontWeight: 800,
-      margin: 0,
-      color: "#111",
-      lineHeight: 1.1,
-    },
-    priceSmall: {
-      marginTop: 6,
-      fontSize: 16,
-      color: "#333",
-      opacity: 0.9,
-    },
-    rightPrice: {
-      fontSize: 18,
-      fontWeight: 800,
-      color: "#111",
-      textAlign: "right",
-      marginBottom: 10,
-    },
-    qtyBox: {
-      display: "grid",
-      gridTemplateColumns: "44px 1fr 44px",
-      border: "1px solid rgba(0,0,0,0.15)",
-      borderRadius: 10,
-      overflow: "hidden",
-      height: 40,
-      maxWidth: 170,
-      background: "#fff",
-    },
-    qtyBtn: {
-      border: "none",
-      background: "#fff",
-      fontSize: 22,
-      fontWeight: 900,
-      color: "#d10000",
-      cursor: "pointer",
-    },
-    qtyMid: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      fontSize: 18,
-      fontWeight: 800,
-      color: "#111",
-      borderLeft: "1px solid rgba(0,0,0,0.12)",
-      borderRight: "1px solid rgba(0,0,0,0.12)",
-    },
-    removeBtn: {
-      marginTop: 10,
-      border: "none",
-      cursor: "pointer",
-      padding: "10px 16px",
-      borderRadius: 12,
-      color: "#fff",
-      fontWeight: 800,
-      background: "linear-gradient(135deg,#ff3b30,#d10000)",
-      boxShadow: "0 10px 20px rgba(209,0,0,0.22)",
-      width: 120,
-      justifySelf: "end",
-    },
-    actionsRow: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: 16,
-      padding: "18px 10px 6px",
-      marginTop: 6,
-    },
-    outlineBtn: {
-      height: 46,
-      borderRadius: 12,
-      border: "2px solid rgba(209,0,0,0.7)",
-      background: "#fff",
-      color: "#d10000",
-      fontWeight: 900,
-      cursor: "pointer",
-      fontSize: 16,
-    },
-    solidBtn: {
-      height: 46,
-      borderRadius: 12,
-      border: "none",
-      background: "linear-gradient(135deg,#ff3b30,#d10000)",
-      color: "#fff",
-      fontWeight: 900,
-      cursor: "pointer",
-      fontSize: 16,
-      boxShadow: "0 12px 24px rgba(209,0,0,0.22)",
-    },
-    summary: {
-      padding: 18,
-    },
-    summaryTitle: {
-      fontSize: 26,
-      fontWeight: 900,
-      margin: "6px 0 12px",
-      color: "#111",
-    },
-    line: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      padding: "12px 4px",
-      borderTop: "1px solid rgba(0,0,0,0.07)",
-      fontSize: 16,
-      color: "#222",
-    },
-    totalLine: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      padding: "14px 4px",
-      borderTop: "1px solid rgba(0,0,0,0.10)",
-      fontSize: 18,
-      fontWeight: 900,
-      color: "#111",
-    },
-    checkoutBtn: {
-      marginTop: 16,
-      width: "100%",
-      height: 50,
-      borderRadius: 14,
-      border: "none",
-      cursor: "pointer",
-      color: "#fff",
-      fontSize: 18,
-      fontWeight: 900,
-      background: "linear-gradient(135deg,#ff3b30,#d10000)",
-      boxShadow: "0 14px 26px rgba(209,0,0,0.24)",
-      opacity: loading ? 0.7 : 1,
-    },
-    hint: {
-      marginTop: 10,
-      fontSize: 14,
-      color: "#d10000",
-      fontWeight: 700,
-    },
-    empty: {
-      padding: 28,
-      textAlign: "center",
-      color: "#333",
-    },
-    emptyTitle: {
-      fontSize: 22,
-      fontWeight: 900,
-      marginBottom: 8,
-    },
-    emptyLink: {
-      display: "inline-block",
-      marginTop: 14,
-      padding: "10px 16px",
-      borderRadius: 12,
-      background: "linear-gradient(135deg,#ff3b30,#d10000)",
-      color: "#fff",
-      fontWeight: 900,
-      textDecoration: "none",
-    },
+    nav("/checkout");
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.wrap}>
-        <div style={styles.title}>Cart</div>
+    <div className="page bg-canvas">
+      <main className="container pagepad">
+        <h2 className="mb-6 text-2xl font-extrabold text-stone-900 sm:text-3xl">Cart</h2>
 
-        <div style={styles.grid}>
-          <div style={{ ...styles.card, ...styles.cartBox }}>
+        <div className="grid gap-5 lg:grid-cols-[1fr_360px] lg:items-start">
+          <div className="rounded-card border border-border bg-white p-3 shadow-sm sm:p-5">
             {!items.length ? (
-              <div style={styles.empty}>
-                <div style={styles.emptyTitle}>Your cart is empty</div>
-                <div>Add items from Menu to place an order.</div>
-                <Link to="/menu" style={styles.emptyLink}>
-                  Go to Menu
+              <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+                <div className="grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand">
+                  <ShoppingBag size={26} />
+                </div>
+                <div>
+                  <p className="font-semibold text-stone-900">Your cart is empty</p>
+                  <p className="mt-1 text-sm text-muted">Add items from the menu to place an order.</p>
+                </div>
+                <Link
+                  to="/menu"
+                  className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-brand transition hover:bg-brand-600"
+                >
+                  Go to menu
                 </Link>
               </div>
             ) : (
               <>
-                {items.map((it) => {
-                  const id = it._id || it.id;
-                  const img = it.image || it.img || it.photo || "";
-                  const name = it.name || it.title || "Item";
-                  const price = Number(it.price || 0);
-                  const qty = Number(it.qty || 1);
+                <AnimatePresence initial={false}>
+                  {items.map((it) => {
+                    const id = it._id || it.id;
+                    const img = it.image || it.img || it.photo || "";
+                    const name = it.name || it.title || "Item";
+                    const price = Number(it.price || 0);
+                    const qty = Number(it.qty || 1);
 
-                  return (
-                    <div key={id} style={styles.itemRow}>
-                      <img
-                        src={img}
-                        alt={name}
-                        style={styles.img}
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
+                    return (
+                      <Motion.div
+                        key={id}
+                        layout
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, x: -16 }}
+                        transition={{ duration: 0.18 }}
+                        className="flex flex-col gap-3 border-b border-border py-4 first:pt-1 last:border-0 sm:flex-row sm:items-center sm:gap-4"
+                      >
+                        <div className="h-24 w-full shrink-0 overflow-hidden rounded-xl bg-canvas sm:h-20 sm:w-28">
+                          {img ? (
+                            <img src={img} alt={name} className="h-full w-full object-cover" />
+                          ) : null}
+                        </div>
 
-                      <div>
-                        <p style={styles.name}>{name}</p>
-                        <div style={styles.priceSmall}>{fmtRs(price)}</div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-base font-bold text-stone-900">{name}</p>
+                          <p className="mt-0.5 text-sm font-medium text-muted">{fmtRs(price)} each</p>
 
-                        <div
-                          style={{
-                            marginTop: 12,
-                            display: "flex",
-                            gap: 14,
-                            alignItems: "center",
-                          }}
-                        >
-                          <div style={styles.qtyBox}>
+                          <div className="mt-2.5 flex items-center gap-1 rounded-lg border border-border bg-white p-1 w-fit">
                             <button
-                              style={styles.qtyBtn}
-                              onClick={() => decQty(id)}
-                              aria-label="decrease"
                               type="button"
+                              onClick={() => (qty <= 1 ? removeFromCart(id) : updateQty(id, qty - 1))}
+                              className="grid h-7 w-7 place-items-center rounded-md text-stone-600 transition hover:bg-canvas"
+                              aria-label="Decrease quantity"
                             >
-                              –
+                              <Minus size={14} />
                             </button>
-                            <div style={styles.qtyMid}>{qty}</div>
+                            <span className="w-6 text-center text-sm font-bold text-stone-900">{qty}</span>
                             <button
-                              style={styles.qtyBtn}
-                              onClick={() => incQty(id)}
-                              aria-label="increase"
                               type="button"
+                              onClick={() => updateQty(id, qty + 1)}
+                              className="grid h-7 w-7 place-items-center rounded-md text-stone-600 transition hover:bg-canvas"
+                              aria-label="Increase quantity"
                             >
-                              +
+                              <Plus size={14} />
                             </button>
                           </div>
                         </div>
-                      </div>
 
-                      <div style={{ display: "grid", justifyItems: "end" }}>
-                        <div style={styles.rightPrice}>{fmtRs(price)}</div>
-                        <button
-                          style={styles.removeBtn}
-                          onClick={() => removeFromCart(id)}
-                          type="button"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                        <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:gap-2">
+                          <span className="text-base font-extrabold text-stone-900">
+                            {fmtRs(price * qty)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeFromCart(id)}
+                            className="flex items-center gap-1 text-sm font-semibold text-danger transition hover:text-red-700"
+                          >
+                            <Trash2 size={14} /> Remove
+                          </button>
+                        </div>
+                      </Motion.div>
+                    );
+                  })}
+                </AnimatePresence>
 
-                <div style={styles.actionsRow}>
+                <div className="mt-4 flex flex-col gap-3 pt-2 sm:flex-row">
                   <button
-                    style={styles.outlineBtn}
-                    onClick={() => nav("/menu")}
                     type="button"
+                    onClick={() => nav("/menu")}
+                    className="flex-1 rounded-xl border-2 border-brand/60 px-4 py-2.5 text-sm font-bold text-brand transition hover:bg-brand-50"
                   >
                     Add more items
                   </button>
                   <button
-                    style={styles.solidBtn}
-                    onClick={clearCart}
                     type="button"
+                    onClick={clearCart}
+                    className="flex-1 rounded-xl bg-canvas px-4 py-2.5 text-sm font-bold text-stone-700 transition hover:bg-border/60"
                   >
                     Clear cart
                   </button>
@@ -374,37 +149,38 @@ export default function Cart() {
             )}
           </div>
 
-          <div style={{ ...styles.card, ...styles.summary }}>
-            <div style={styles.summaryTitle}>Order Summary</div>
+          <aside className="rounded-card border border-border bg-white p-5 shadow-sm">
+            <div className="mb-4 text-lg font-extrabold text-stone-900">Order summary</div>
 
-            <div style={styles.line}>
-              <span>Subtotal</span>
-              <span>{fmtRs(subtotal)}</span>
-            </div>
-
-            <div style={styles.line}>
-              <span>Delivery Fee</span>
-              <span>{fmtRs(deliveryFee)}</span>
-            </div>
-
-            <div style={styles.totalLine}>
-              <span>Total</span>
-              <span>{fmtRs(total)}</span>
+            <div className="space-y-2.5 text-sm font-medium text-stone-700">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{fmtRs(total)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Delivery fee</span>
+                <span>{fmtRs(deliveryFee)}</span>
+              </div>
+              <div className="my-2 border-t border-border" />
+              <div className="flex justify-between text-base font-extrabold text-stone-900">
+                <span>Total</span>
+                <span>{fmtRs(grandTotal)}</span>
+              </div>
             </div>
 
             <button
-              style={styles.checkoutBtn}
-              onClick={handleCheckout}
-              disabled={loading || !items.length}
               type="button"
+              onClick={goToCheckout}
+              disabled={!items.length}
+              className="btn btn--primary btn--full mt-5 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? "Processing..." : "Proceed to Checkout"}
+              Proceed to checkout
             </button>
 
-            {err ? <div style={styles.hint}>{err}</div> : null}
-          </div>
+            {err ? <div className="mt-3 text-sm font-semibold text-danger">{err}</div> : null}
+          </aside>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

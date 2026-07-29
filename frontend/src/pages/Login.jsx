@@ -1,9 +1,10 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   const [form, setForm] = useState({ email: "", password: "" });
@@ -25,7 +26,7 @@ export default function Login() {
         password: form.password,
       });
 
-      navigate("/profile");
+      navigate(location.state?.from || "/profile");
     } catch (e2) {
       const msg =
         e2?.response?.data?.message ||
