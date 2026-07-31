@@ -24,9 +24,19 @@ const app = express();
 
 app.use(helmet({ contentSecurityPolicy: false }));
 
+// Native mobile HTTP clients (Flutter's `http` package) don't send an Origin
+// header, so CORS never blocks them. This list only matters for browser-based
+// clients (web frontend, admin dashboard) hitting the API from different dev hosts.
+const allowedOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
   })
 );
